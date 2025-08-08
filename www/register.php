@@ -44,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$fromEmail || !$fromPassword) {
                     $message = "No están configuradas las variables de entorno necesarias.";
                 } else {
-                    $baseUrl = 'http://localhost:1990/activate.php';
+                    $baseUrl = getenv('URL_PHP_APACHE').'/activate.php';
                     $queryString = http_build_query([
                         'email' => $email,
                         'token' => $activationToken

@@ -137,7 +137,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <button type="submit" class="btn btn-primary w-100">Guardar nueva contraseña</button>
             </form>
             <?php endif; ?>
-
             <div class="mt-3 text-center">
                 <a href="index.php" class="btn btn-link">Volver al inicio</a>
             </div>
@@ -145,7 +144,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
     </div>
 </div>
-
 <script>
 function togglePasswordVisibility(inputId, btn) {
     const input = document.getElementById(inputId);

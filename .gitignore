@@ -1,2 +1,5 @@
 .env
 /vendor
+radio_final.sql
+composer.lock
+composer.json

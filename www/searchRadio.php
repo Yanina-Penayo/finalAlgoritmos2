@@ -1,55 +1,93 @@
 <?php
 session_start();
-$apiBaseUrl = getenv('URL_API');
-$apiUser = getenv('API_USER');
-$apiPassword = getenv('API_PASSWORD');
+require_once __DIR__ . '/../models/funciones.php';
 
-$emailUsuario = isset($_SESSION['userEmail']) ? $_SESSION['userEmail'] : 'desconocido';
+$emailUsuario = $_SESSION['email'] ?? 'desconocido';
 
-$province = trim($_GET['province'] ?? '');
-$locality = trim($_GET['locality'] ?? '');
-$subcategory = trim($_GET['subcategory'] ?? '');
-$fountain = trim($_GET['fountain'] ?? '');
-$sign = trim($_GET['sign'] ?? '');
+$province = trim($_GET['provincia'] ?? '');
+$locality = trim($_GET['localidad'] ?? '');
+$subcategory = trim($_GET['subcategoria'] ?? '');
+$fountain = trim($_GET['fuente'] ?? '');
+$sign = trim($_GET['senial'] ?? '');
 $perPage = intval($_GET['per_page'] ?? 10);
 
 $error = '';
 $resultados = [];
 $totalResultados = 0;
 
-if ($province || $locality || $subcategory || $fountain || $sign) {
-    $queryParams = http_build_query([
-        'province' => $province,
-        'locality' => $locality,
-        'subcategory' => $subcategory,
-        'fountain' => $fountain,
-        'sign' => $sign,
-        'per_page' => $perPage,
-        'page' => 1
-    ]);
+try {
+    $pdo = getConnection();
 
-    $url = rtrim($apiBaseUrl, '/') . '/search?' . $queryParams;
+    if (!empty($_GET)) {
+        $where = [];
+        $params = [];
 
-    $opts = [
-        "http" => [
-            "method" => "GET",
-            "header" => "Authorization: Basic " . base64_encode("$apiUser:$apiPassword")
-        ]
-    ];
-    $context = stream_context_create($opts);
-    $response = @file_get_contents($url, false, $context);
-
-    if ($response === false) {
-        $error = "Error al consultar el servicio.";
-    } else {
-        $data = json_decode($response, true);
-        if (isset($data["error"])) {
-            $error = htmlspecialchars($data["error"]);
-        } else {
-            $resultados = $data["results"] ?? [];
-            $totalResultados = $data["total"] ?? count($resultados);
+        if ($province !== '') {
+            $where[] = 'provincias.detail LIKE :provincia';
+            $params[':provincia'] = "%$province%";
         }
+        if ($locality !== '') {
+            $where[] = 'localidades.detail LIKE :localidad';
+            $params[':localidad'] = "%$locality%";
+        }
+        if ($subcategory !== '') {
+            $where[] = 'subcategorias.detail LIKE :subcategoria';
+            $params[':subcategoria'] = "%$subcategory%";
+        }
+        if ($fountain !== '') {
+            $where[] = 'fuentes.detail LIKE :fuente';
+            $params[':fuente'] = "%$fountain%";
+        }
+        if ($sign !== '') {
+            $where[] = 'agentes_culturales.detail LIKE :senial';
+            $params[':senial'] = "%$sign%";
+        }
+
+        $whereSQL = '';
+        if (count($where) > 0) {
+            $whereSQL = 'WHERE ' . implode(' AND ', $where);
+        }
+
+        $sql = "
+        SELECT 
+            agentes_culturales.id_agente_cultural AS id_agente_cultural,
+            IFNULL(agentes_culturales.detail, 'sin información') AS detail,
+            IFNULL(provincias.detail, 'sin información') AS provincia,
+            IFNULL(localidades.detail, 'sin información') AS localidad,
+            IFNULL(subcategorias.detail, 'sin información') AS subcategoria,
+            IFNULL(fuentes.detail, 'sin información') AS fuente,
+            IFNULL(seniales.detail, 'sin información') AS senial,
+            IFNULL(datos.frecuencia, 'sin información') AS frecuencia,
+            IFNULL(domicilios.calle, 'sin información') AS calle,
+            IFNULL(datos.telefono, 'sin información') AS telefono,
+            IFNULL(datos.email, 'sin información') AS email,
+            IFNULL(domicilios.latitud, 'sin información') AS latitud,
+            IFNULL(domicilios.longitud, 'sin información') AS longitud
+        FROM agentes_culturales
+        LEFT JOIN domicilios ON agentes_culturales.id_domicilio = domicilios.id_domicilio
+        LEFT JOIN localidades ON domicilios.id_localidad = localidades.id_localidad
+        LEFT JOIN provincias ON localidades.id_provincia = provincias.id_provincia
+        LEFT JOIN subcategorias ON agentes_culturales.id_subcategoria = subcategorias.id_subcategoria
+        LEFT JOIN fuentes ON agentes_culturales.id_fuente = fuentes.id_fuente
+        LEFT JOIN datos ON agentes_culturales.id_dato = datos.id_dato
+        LEFT JOIN seniales ON agentes_culturales.id_senial = seniales.id_senial
+        $whereSQL
+        LIMIT :perPage
+        ";
+
+        $stmt = $pdo->prepare($sql);
+        foreach ($params as $key => $val) {
+            $stmt->bindValue($key, $val, PDO::PARAM_STR);
+        }
+        $stmt->bindValue(':perPage', $perPage, PDO::PARAM_INT);
+
+        $stmt->execute();
+        $resultados = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $totalResultados = count($resultados);
     }
+
+} catch (PDOException $e) {
+    $error = 'Error en la base de datos: ' . $e->getMessage();
 }
 ?>
 <!DOCTYPE html>
@@ -67,23 +105,23 @@ if ($province || $locality || $subcategory || $fountain || $sign) {
     <form method="GET" class="row g-3 mb-4">
         <div class="col-md-4">
             <label class="form-label">Provincia</label>
-            <input type="text" name="province" class="form-control" value="<?= htmlspecialchars($province) ?>" placeholder="Ingrese provincia">
+            <input type="text" name="provincia" class="form-control" value="<?= htmlspecialchars($province) ?>" placeholder="Ingrese provincia">
         </div>
         <div class="col-md-4">
             <label class="form-label">Localidad</label>
-            <input type="text" name="locality" class="form-control" value="<?= htmlspecialchars($locality) ?>" placeholder="Ingrese localidad">
+            <input type="text" name="localidad" class="form-control" value="<?= htmlspecialchars($locality) ?>" placeholder="Ingrese localidad">
         </div>
         <div class="col-md-4">
             <label class="form-label">Subcategoría</label>
-            <input type="text" name="subcategory" class="form-control" value="<?= htmlspecialchars($subcategory) ?>" placeholder="Ingrese subcategoría">
+            <input type="text" name="subcategoria" class="form-control" value="<?= htmlspecialchars($subcategory) ?>" placeholder="Ingrese subcategoría">
         </div>
         <div class="col-md-4">
             <label class="form-label">Fuente</label>
-            <input type="text" name="fountain" class="form-control" value="<?= htmlspecialchars($fountain) ?>" placeholder="Ingrese fuente">
+            <input type="text" name="fuente" class="form-control" value="<?= htmlspecialchars($fountain) ?>" placeholder="Ingrese fuente">
         </div>
         <div class="col-md-4">
             <label class="form-label">Señal</label>
-            <input type="text" name="sign" class="form-control" value="<?= htmlspecialchars($sign) ?>" placeholder="Ingrese señal">
+            <input type="text" name="senial" class="form-control" value="<?= htmlspecialchars($sign) ?>" placeholder="Ingrese señal">
         </div>
         <div class="col-md-2">
             <label class="form-label">Resultados por página</label>
@@ -99,11 +137,11 @@ if ($province || $locality || $subcategory || $fountain || $sign) {
     </form>
 
     <?php if ($error): ?>
-        <div class="alert alert-warning"><?= $error ?></div>
+        <div class="alert alert-warning"><?= htmlspecialchars($error) ?></div>
     <?php endif; ?>
 
-    <?php if (!empty($resultados)): ?>
-        <h5 class="mb-3">Mostrando <?= count($resultados) ?> de <?= $totalResultados ?> resultados</h5>
+    <?php if (!empty($_GET) && !empty($resultados)): ?>
+        <h5 class="mb-3">Mostrando <?= count($resultados) ?> resultados</h5>
         <table id="datatable" class="display table table-striped">
             <thead>
             <tr>
@@ -125,24 +163,24 @@ if ($province || $locality || $subcategory || $fountain || $sign) {
             <tbody>
             <?php foreach ($resultados as $r): ?>
                 <tr>
-                    <td><a href="/controllers/result.php?id=<?= urlencode($r['agente_cultural_id']) ?>" target="_blank"><?= htmlspecialchars($r["agente_cultural_id"]) ?></a></td>
-                    <td><?= htmlspecialchars($r["nombre"]) ?></td>
-                    <td><?= htmlspecialchars($r["provincia"]) ?></td>
-                    <td><?= htmlspecialchars($r["localidad"]) ?></td>
-                    <td><?= htmlspecialchars($r["sub_categoria"]) ?></td>
-                    <td><?= htmlspecialchars($r["fuente"]) ?></td>
-                    <td><?= htmlspecialchars($r["senial"]) ?></td>
-                    <td><?= htmlspecialchars($r["frecuencia"]) ?></td>
-                    <td><?= htmlspecialchars($r["direccion_descripcion"]) ?></td>
-                    <td><?= htmlspecialchars($r["telefono"]) ?></td>
-                    <td><?= htmlspecialchars($r["mail"]) ?></td>
-                    <td><?= htmlspecialchars($r["latitud"]) ?></td>
-                    <td><?= htmlspecialchars($r["longitud"]) ?></td>
+                    <td><a href="result.php?id=<?= urlencode($r['id_agente_cultural']) ?>" target="_blank"><?= htmlspecialchars($r['id_agente_cultural']) ?></a></td>
+                    <td><?= htmlspecialchars($r['detail']) ?></td>
+                    <td><?= htmlspecialchars($r['provincia']) ?></td>
+                    <td><?= htmlspecialchars($r['localidad']) ?></td>
+                    <td><?= htmlspecialchars($r['subcategoria']) ?></td>
+                    <td><?= htmlspecialchars($r['fuente']) ?></td>
+                    <td><?= htmlspecialchars($r['senial']) ?></td>
+                    <td><?= htmlspecialchars($r['frecuencia']) ?></td>
+                    <td><?= htmlspecialchars($r['calle']) ?></td>
+                    <td><?= htmlspecialchars($r['telefono']) ?></td>
+                    <td><?= htmlspecialchars($r['email']) ?></td>
+                    <td><?= htmlspecialchars($r['latitud']) ?></td>
+                    <td><?= htmlspecialchars($r['longitud']) ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
         </table>
-    <?php elseif ($province || $locality || $subcategory || $fountain || $sign): ?>
+    <?php elseif (!empty($_GET)): ?>
         <div class="alert alert-info">No se encontraron resultados.</div>
     <?php endif; ?>
 </div>
@@ -153,21 +191,22 @@ if ($province || $locality || $subcategory || $fountain || $sign) {
 $(document).ready(function () {
     if ($('#datatable').length) {
         $('#datatable').DataTable({
-            "language": {
-                "search": "Buscar:",
-                "lengthMenu": "Mostrar _MENU_ registros por página",
-                "zeroRecords": "No se encontraron resultados",
-                "info": "Mostrando página _PAGE_ de _PAGES_",
-                "infoEmpty": "No hay registros disponibles",
-                "infoFiltered": "(filtrado de _MAX_ registros totales)",
-                "paginate": {
-                    "previous": "Anterior",
-                    "next": "Siguiente"
+            language: {
+                search: "Buscar:",
+                lengthMenu: "Mostrar _MENU_ registros por página",
+                zeroRecords: "No se encontraron resultados",
+                info: "Mostrando página _PAGE_ de _PAGES_",
+                infoEmpty: "No hay registros disponibles",
+                infoFiltered: "(filtrado de _MAX_ registros totales)",
+                paginate: {
+                    previous: "Anterior",
+                    next: "Siguiente"
                 }
             },
-            "pageLength": <?= $perPage ?>
+            pageLength: <?= $perPage ?>
         });
     }
+});
 </script>
 </body>
 </html>

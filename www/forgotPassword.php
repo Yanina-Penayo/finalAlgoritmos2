@@ -35,14 +35,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $message = "No están configuradas las credenciales de email.";
                 $messageClass = "danger";
             } else {
-                $resetLink = "http://localhost:1992/resetPassword.php?email=" . urlencode($email) . "&token=$token";
+                $resetLink = getenv('URL_PHP_APACHE') ."/resetPassword.php?email=" . urlencode($email) . "&token=$token";
 
                 $body = "<html><body>
                 <p>Hola <b>{$user['nombre']} {$user['apellido']}</b>,</p>
                 <p>Recibimos una solicitud para recuperar tu contraseña.</p>
                 <p>Para crear una nueva contraseña, haz clic en este enlace:</p>
                 <p><a href='$resetLink'>$resetLink</a></p>
-                <p>Este enlace expirará en 4 horas.</p>
+                <p>Este enlace expirará en 1 horas.</p>
                 </body></html>";
 
                 $subject = "Recuperar tu contraseña";
@@ -96,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </form>
 
             <div class="mt-3 text-center">
-                <a href="/controllers/index.php" class="btn btn-link">Volver al inicio</a>
+                <a href="index.php" class="btn btn-link">Volver al inicio</a>
             </div>
         </div>
     </div>

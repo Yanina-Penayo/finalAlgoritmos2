@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../vendor/autoload.php';
 
+
 function getConnection() {
     static $pdo = null;
     if ($pdo === null) {
@@ -91,4 +92,37 @@ function generateSecurePassword($length = 12) {
     }
 
     return str_shuffle($password);
+}
+function obtenerDatosRadio(PDO $pdo, int $id): ?array {
+    $sql = "
+        SELECT 
+            agentes_culturales.id_agente_cultural AS id_agente_cultural,
+            IFNULL(agentes_culturales.detail, 'Sin información') AS detail,
+            IFNULL(provincias.detail, 'Sin información') AS provincia,
+            IFNULL(localidades.detail, 'Sin información') AS localidad,
+            IFNULL(subcategorias.detail, 'Sin información') AS subcategoria,
+            IFNULL(fuentes.detail, 'Sin información') AS fuente,
+            IFNULL(seniales.detail, 'Sin información') AS senial,
+            IFNULL(datos.frecuencia, 'Sin información') AS frecuencia,
+            IFNULL(domicilios.calle, 'Sin información') AS calle,
+            IFNULL(datos.telefono, 'Sin información') AS telefono,
+            IFNULL(datos.email, 'Sin información') AS email,
+            IFNULL(datos.web, 'Sin información') AS web,
+            IFNULL(domicilios.latitud, 'Sin información') AS latitud,
+            IFNULL(domicilios.longitud, 'Sin información') AS longitud
+        FROM agentes_culturales
+        LEFT JOIN domicilios ON agentes_culturales.id_domicilio = domicilios.id_domicilio
+        LEFT JOIN localidades ON domicilios.id_localidad = localidades.id_localidad
+        LEFT JOIN provincias ON localidades.id_provincia = provincias.id_provincia
+        LEFT JOIN subcategorias ON agentes_culturales.id_subcategoria = subcategorias.id_subcategoria
+        LEFT JOIN fuentes ON agentes_culturales.id_fuente = fuentes.id_fuente
+        LEFT JOIN datos ON agentes_culturales.id_dato = datos.id_dato
+        LEFT JOIN seniales ON agentes_culturales.id_senial = seniales.id_senial
+        WHERE agentes_culturales.id_agente_cultural = :id
+        LIMIT 1
+    ";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([':id' => $id]);
+    $result = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $result === false ? null : $result;
 }
